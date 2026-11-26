@@ -28,7 +28,7 @@ module Circuit.Inference.SMC
   )
 where
 
-import Circuit.Machine (Moore (Moore), MooreP)
+import Circuit.Channel (Channel (..), MooreP)
 import Circuit.Poly (Dir, Mono, Poly (..))
 import Circuit.Prob (Prob (..), embed)
 import Data.List (foldl')
@@ -173,14 +173,11 @@ smcIn () = Left (Right ())
 -- @obsProb o s'@.  The weight is part of the output position, not an input
 -- direction, which is exactly the instance-table claim.
 --
--- The old 'Machine' carried no seed — the caller supplied the current state
--- at run time.  The direction carries no state (only the advance command),
--- so the 'init' leg seeds the channel with 'StateA', the deterministic
--- particle start the filter uses.
+-- The caller supplies the current state at run time. The direction carries no
+-- state (only the advance command), so the recurrent Channel needs no init leg.
 smcSystem :: Int -> MooreP (,) State (Prob (->) Double) SMCPoly
-smcSystem o = Moore initLeg commitLeg emitLeg
+smcSystem o = Channel commitLeg emitLeg
   where
-    initLeg = embed (const StateA)
     commitLeg = Prob $ \k (x, (s, d)) ->
       case d of
         Left dMono -> case dMono of
@@ -193,7 +190,7 @@ smcSystem o = Moore initLeg commitLeg emitLeg
               | s' <- allStates
               ]
         Right v -> absurd v
-    emitLeg = embed (\s' -> ((s', ()), obsProb o s'))
+    emitLeg = embed (\s' -> ((), ((s', ()), obsProb o s')))
 
 -- | Total expected weight emitted by one SMC step starting from @s@ for
 -- observation @o@.  This is the marginal likelihood @P(o | s)@.
@@ -201,10 +198,10 @@ smcTotalWeight :: Int -> State -> Double
 smcTotalWeight o s =
   runProb
     commitLeg
-    (\(x, s') -> runProb emitLeg (\(_, (_, w)) -> w) (x, s'))
+    (\(x, s') -> runProb emitLeg (\(_, (_, (_, w))) -> w) (x, s'))
     ((), (s, smcIn ()))
   where
-    Moore _ commitLeg emitLeg = smcSystem o
+    Channel commitLeg emitLeg = smcSystem o
 
 -- ---------------------------------------------------------------------------
 -- Oracle

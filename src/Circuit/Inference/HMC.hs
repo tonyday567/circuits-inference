@@ -4,7 +4,7 @@
 -- The oracle verifies empirical moments match N(0,1) within tolerance.
 --
 -- This module also exposes the leapfrog integrator as a 'MooreP' and a
--- 'MooreT' over the circuits polynomial interface, together with exact
+-- 'Moore' over the circuits polynomial interface, together with exact
 -- oracles for reversibility and volume preservation on the Gaussian target.
 module Circuit.Inference.HMC
   ( -- * Sampling
@@ -39,7 +39,7 @@ module Circuit.Inference.HMC
   )
 where
 
-import Circuit.Machine (Moore (Moore), MooreP, MooreT, moore)
+import Circuit.Channel (Channel (..), Moore, MooreP)
 import Circuit.Poly (Mono)
 import System.Random (randomRIO)
 
@@ -80,26 +80,20 @@ reverseLeapfrog eps n = negateMomentum . leapfrog eps n . negateMomentum
 -- is ignored because the Gaussian-target dynamics are autonomous; the output
 -- position is the current phase-space point (the state before the step).
 --
--- The old 'Machine' carried no seed — the channel was supplied externally.
--- The 'init' leg seeds it with @(0, 1)@, the phase point the process spelling
--- and the oracle feed the machine at run time.
+-- The channel is supplied externally; the recurrent system carries only the
+-- transition and observation legs.
 leapfrogSystem :: Double -> MooreP (,) (Double, Double) (->) (Mono (Double, Double) (Double, Double))
-leapfrogSystem eps = Moore initLeg commitLeg emitLeg
+leapfrogSystem eps = Channel commitLeg (\s -> ((), observeLeg s))
   where
-    initLeg = const (0.0, 1.0)
     commitLeg (s, _) = leapfrogStep s eps
-    emitLeg = observeLeg
     observeLeg s = (s, ())
 
--- | The leapfrog integrator as a first-input-seeded 'MooreT'.
---
--- The seed is @(0, 1)@; the observation returns the current state as the
--- position, and each step is one 'leapfrogStep'.
-leapfrogProcess :: Double -> MooreT (,) (->) (Double, Double) (Double, Double)
-leapfrogProcess eps = moore (\a -> commitLeg ((0.0, 1.0), a)) (curry commitLeg) observeLeg
+-- | The leapfrog integrator as a recurrent 'Moore'. Supply the initial phase
+-- point, normally @(0,1)@, as the runner seed.
+leapfrogProcess :: Double -> Moore (,) (Double, Double) (->) (Double, Double) (Double, Double)
+leapfrogProcess eps = Channel commitLeg (\s -> ((), s))
   where
     commitLeg (s, _) = leapfrogStep s eps
-    observeLeg = id
 
 -- ---------------------------------------------------------------------------
 -- Yoshida-4 composition
@@ -139,19 +133,16 @@ reverseYoshida4 eps n = negateMomentum . yoshida4 eps n . negateMomentum
 -- The output position is the current phase-space point (the state before the
 -- macro-step); the state transition performs one Yoshida-4 macro-step.
 yoshida4System :: Double -> MooreP (,) (Double, Double) (->) (Mono (Double, Double) (Double, Double))
-yoshida4System eps = Moore initLeg commitLeg emitLeg
+yoshida4System eps = Channel commitLeg (\s -> ((), observeLeg s))
   where
-    initLeg = const (0.0, 1.0)
     commitLeg (s, _) = yoshida4Step s eps
-    emitLeg = observeLeg
     observeLeg s = (s, ())
 
--- | The Yoshida-4 integrator as a first-input-seeded 'MooreT'.
-yoshida4Process :: Double -> MooreT (,) (->) (Double, Double) (Double, Double)
-yoshida4Process eps = moore (\a -> commitLeg ((0.0, 1.0), a)) (curry commitLeg) observeLeg
+-- | The Yoshida-4 integrator as a recurrent 'Moore'.
+yoshida4Process :: Double -> Moore (,) (Double, Double) (->) (Double, Double) (Double, Double)
+yoshida4Process eps = Channel commitLeg (\s -> ((), s))
   where
     commitLeg (s, _) = yoshida4Step s eps
-    observeLeg = id
 
 -- | Exact oracle: Yoshida-4 integration is reversible up to machine epsilon.
 yoshida4Reversible :: Double -> Int -> (Double, Double) -> Bool
