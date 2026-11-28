@@ -39,8 +39,8 @@ module Circuit.Inference.HMC
   )
 where
 
-import Circuit.Channel (Channel (..), Moore, MooreP)
-import Circuit.Poly (Mono)
+import Circuit.Channel (Channel (..), Moore)
+import Circuit.Poly (Mono, MooreP)
 import System.Random (randomRIO)
 
 -- | N(0,1) log-density.

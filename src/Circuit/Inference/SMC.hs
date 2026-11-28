@@ -28,8 +28,8 @@ module Circuit.Inference.SMC
   )
 where
 
-import Circuit.Channel (Channel (..), MooreP)
-import Circuit.Poly (Dir, Mono, Poly (..))
+import Circuit.Channel (Channel (..))
+import Circuit.Poly (Dir, Mono, MooreP, Poly (..))
 import Circuit.Prob (Prob (..), embed)
 import Data.List (foldl')
 import Data.Maybe (fromMaybe, listToMaybe)
