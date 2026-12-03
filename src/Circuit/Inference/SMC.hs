@@ -30,7 +30,8 @@ where
 
 import Circuit.Channel (Channel (..))
 import Circuit.Poly (Dir, Mono, MooreP, Poly (..))
-import Circuit.Prob (Prob (..), embed)
+import Circuit.Prob (Prob, embed, pureToProb, runPureProb)
+import Data.Functor.Identity (Identity)
 import Data.List (foldl')
 import Data.Maybe (fromMaybe, listToMaybe)
 import Data.Void (Void, absurd)
@@ -175,10 +176,10 @@ smcIn () = Left (Right ())
 --
 -- The caller supplies the current state at run time. The direction carries no
 -- state (only the advance command), so the recurrent Channel needs no init leg.
-smcSystem :: Int -> MooreP (,) State (Prob (->) Double) SMCPoly
+smcSystem :: Int -> MooreP (,) State (Prob Identity Double) SMCPoly
 smcSystem o = Channel commitLeg emitLeg
   where
-    commitLeg = Prob $ \k (x, (s, d)) ->
+    commitLeg = pureToProb $ \k (x, (s, d)) ->
       case d of
         Left dMono -> case dMono of
           Left v -> absurd v
@@ -196,9 +197,9 @@ smcSystem o = Channel commitLeg emitLeg
 -- observation @o@.  This is the marginal likelihood @P(o | s)@.
 smcTotalWeight :: Int -> State -> Double
 smcTotalWeight o s =
-  runProb
+  runPureProb
     commitLeg
-    (\(x, s') -> runProb emitLeg (\(_, (_, (_, w))) -> w) (x, s'))
+    (\(x, s') -> runPureProb emitLeg (\(_, (_, (_, w))) -> w) (x, s'))
     ((), (s, smcIn ()))
   where
     Channel commitLeg emitLeg = smcSystem o

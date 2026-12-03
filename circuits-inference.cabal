@@ -11,7 +11,7 @@ homepage: https://github.com/tonyday567/circuits-inference#readme
 bug-reports: https://github.com/tonyday567/circuits-inference/issues
 synopsis: Inference engines as functors from Prob
 description:
-  Effectful probability row: Prob (Kleisli m) instances, terminating
+  Effectful probability over the shared quantified-Step/CPS row, terminating
   traces on samplers, and premonoidal witnesses. Frontier §4 first slice.
 
 build-type: Simple
@@ -65,5 +65,6 @@ executable circuits-inference-axioma
     base >=4.20 && <5,
     circuits,
     circuits-inference,
+    circuits-prob,
     containers >=0.6 && <0.9,
     random >=1.2 && <1.4,

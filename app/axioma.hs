@@ -2,9 +2,9 @@
 --
 -- Checks nine claims:
 --
--- 1. 'traceEK' on the geometric body terminates (no pure-Double divergence).
+-- 1. 'traceE' on the geometric body terminates (no pure-Double divergence).
 -- 2. The empirical mean of geometric samples agrees with the analytic mean.
--- 3. 'parFGK' and 'parGFK' agree in distribution but differ operationally on
+-- 3. 'parFG' and 'parGF' agree in distribution but differ operationally on
 --    an ordered effect (premonoidal witness).
 -- 4. SMC particle filter matches exact enumeration on a 2-state HMM
 --    (tolerance oracle).
@@ -18,7 +18,7 @@
 -- 9. Yoshida-4 energy error on the harmonic oscillator scales like @eps^4@.
 module Main where
 
-import Circuit.Category (K (..))
+import Circuit.Channel (Channel (..), scanM)
 import Circuit.Inference.HMC
   ( hmcSamples,
     leapfrogJacobianDet,
@@ -36,10 +36,9 @@ import Circuit.Inference.HMC
     yoshida4System,
   )
 import Circuit.Inference.LinearSolve (exactStationary, powerIteration)
-import Circuit.Inference.Prob (Prob (..), parFGK, parGFK)
 import Circuit.Inference.SMC (State (..), exactFiltering, l1Distance, obsProb, particleFilter, smcSystem, smcTotalWeight, trace5, transProb)
 import Circuit.Inference.Sampler (geometric, sample)
-import Circuit.Channel (Channel (..), scanM)
+import Circuit.Prob (Prob, fromWeighted, liftCPS, parFG, parGF, probCPS, runProb)
 import Data.IORef (IORef, modifyIORef', newIORef, readIORef, writeIORef)
 import Data.List (sort)
 import Data.Map.Strict qualified as Map
@@ -79,15 +78,15 @@ checkGeometric = do
 -- | Two-point Bernoulli sampler with a side effect that records order.
 --
 -- The result type is @(Bool, Bool)@ so that the sampler can be nested under
--- 'parFGK' / 'parGFK'.  The sampler appends @(label, counter)@ to the shared
+-- 'parFG' / 'parGF'.  The sampler appends @(label, counter)@ to the shared
 -- log, then increments the counter.
-orderedBernoulli :: String -> IORef [(String, Int)] -> Prob (K IO) (Bool, Bool) () Bool
-orderedBernoulli name logRef = Prob $ \(K k) -> K $ \(x, ()) -> do
-  b <- randomRIO (0, 1) :: IO Double
+orderedBernoulli :: String -> IORef [(String, Int)] -> Prob IO (Bool, Bool) () Bool
+orderedBernoulli name logRef = probCPS $ \(x, ()) -> do
+  b <- liftCPS (randomRIO (0, 1) :: IO Double)
   let v = b < 0.5
-  n <- length <$> readIORef logRef
-  modifyIORef' logRef ((name, n) :)
-  k (x, v)
+  n <- liftCPS (length <$> readIORef logRef)
+  liftCPS (modifyIORef' logRef ((name, n) :))
+  pure (x, v)
 
 -- | Collect output frequencies from an effectful sampler.
 frequencies :: (Ord a) => Int -> IO a -> IO (Map.Map a Int)
@@ -98,7 +97,21 @@ frequencies n action = go n Map.empty
       v <- action
       go (i - 1) (Map.insertWith (+) v 1 m)
 
--- | Check that parFGK and parGFK give the same output distribution but
+-- | Effectful weighted choice still enumerates every branch in table order.
+checkWeightedEnumeration :: IO Bool
+checkWeightedEnumeration = do
+  visits <- newIORef ([] :: [Bool])
+  let p = fromWeighted [(True, 2.0), (False, 3.0)] :: Prob IO Double () Bool
+      cont (_, b) = do
+        modifyIORef' visits (<> [b])
+        pure (if b then 10 else 20)
+  result <- runProb p cont ((), ())
+  seen <- readIORef visits
+  let ok = result == 80 && seen == [True, False]
+  report "weighted choice enumerates both effectful continuations in order" ok
+  pure ok
+
+-- | Check that parFG and parGF give the same output distribution but
 -- different operational logs on ordered effects.
 checkPremonoidal :: IO Bool
 checkPremonoidal = do
@@ -106,17 +119,17 @@ checkPremonoidal = do
   let samplerA = orderedBernoulli "A" logRef
       samplerB = orderedBernoulli "B" logRef
       -- Final continuation returns the paired output.
-      finalK = K (\(_, (a, b)) -> pure (a, b))
-      -- Both samplers have input (); parFGK/parGFK produce input ((), ()).
+      finalK = \(_, (a, b)) -> pure (a, b)
+      -- Both samplers have input (); parFG/parGF produce input ((), ()).
       runPair nesting = do
         writeIORef logRef []
         let p = nesting samplerA samplerB
-        result <- runK (runProb p finalK) ((), ((), ()))
+        result <- runProb p finalK ((), ((), ()))
         entries <- readIORef logRef
         pure (result, entries)
 
-  freqFG <- frequencies nSamples (fst <$> runPair parFGK)
-  freqGF <- frequencies nSamples (fst <$> runPair parGFK)
+  freqFG <- frequencies nSamples (fst <$> runPair parFG)
+  freqGF <- frequencies nSamples (fst <$> runPair parGF)
   let tvDistance =
         sum
           [ abs (fromIntegral (Map.findWithDefault 0 k freqFG - Map.findWithDefault 0 k freqGF) :: Double)
@@ -125,16 +138,16 @@ checkPremonoidal = do
           / fromIntegral nSamples
       distOk = tvDistance <= 0.05
 
-  -- Operational order: parFGK samples A then B; parGFK samples B then A.
-  (_, logFG) <- runPair parFGK
-  (_, logGF) <- runPair parGFK
+  -- Operational order: parFG samples A then B; parGF samples B then A.
+  (_, logFG) <- runPair parFG
+  (_, logGF) <- runPair parGF
   let orderOf logEntries = map snd (sort (map (\(name, n) -> (n, name)) logEntries))
       orderFG = orderOf logFG
       orderGF = orderOf logGF
       opOk = orderFG == ["A", "B"] && orderGF == ["B", "A"]
 
-  report "parFGK/parGFK distribution equality" distOk
-  report "parFGK/parGFK operational order differs" opOk
+  report "parFG/parGF distribution equality" distOk
+  report "parFG/parGF operational order differs" opOk
   pure (distOk && opOk)
 
 -- | Check SMC particle filter converges to exact filtering on trace5.
@@ -268,6 +281,7 @@ main :: IO ()
 main = do
   okGeo <- checkGeometric
   okPre <- checkPremonoidal
+  okWeighted <- checkWeightedEnumeration
   okSMC <- checkSMC
   okSMCPoly <- checkSMCPoly
   okHMC <- checkHMC
@@ -280,7 +294,7 @@ main = do
   okOrd <- checkLeapfrogOrder
   okY4Ord <- checkYoshida4Order
   okLin <- checkLinearSolve
-  if okGeo && okPre && okSMC && okSMCPoly && okHMC && okMach && okRev && okVol && okY4Mach && okY4Rev && okY4Vol && okOrd && okY4Ord && okLin
+  if okGeo && okPre && okWeighted && okSMC && okSMCPoly && okHMC && okMach && okRev && okVol && okY4Mach && okY4Rev && okY4Vol && okOrd && okY4Ord && okLin
     then putStrLn "circuits-inference axioma: all checks passed"
     else do
       putStrLn "circuits-inference axioma: one or more checks failed"
