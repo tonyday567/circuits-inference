@@ -189,7 +189,7 @@ checkLeapfrogProcess = do
       -- One input through the Process includes the initial and stepped states.
       procResult = scanM seed proc [seed]
       -- One step through the underlying system.
-      stepped = commitLeg (seed, Right seed)
+      stepped = commitLeg (seed, seed)
       expected = leapfrogStep seed eps
       ok = procResult == [seed, expected] && stepped == expected
   report "leapfrog process/system agreement" ok
@@ -223,7 +223,7 @@ checkYoshida4Process = do
       proc = yoshida4Process eps
       Channel commitLeg _ = yoshida4System eps
       procResult = scanM seed proc [seed]
-      stepped = commitLeg (seed, Right seed)
+      stepped = commitLeg (seed, seed)
       expected = yoshida4Step seed eps
       ok = procResult == [seed, expected] && stepped == expected
   report "Yoshida-4 process/system agreement" ok

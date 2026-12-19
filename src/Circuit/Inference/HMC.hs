@@ -86,7 +86,7 @@ leapfrogSystem :: Double -> MooreP (,) (Double, Double) (->) (Mono (Double, Doub
 leapfrogSystem eps = Channel commitLeg (\s -> ((), observeLeg s))
   where
     commitLeg (s, _) = leapfrogStep s eps
-    observeLeg s = (s, ())
+    observeLeg s = s
 
 -- | The leapfrog integrator as a recurrent 'Moore'. Supply the initial phase
 -- point, normally @(0,1)@, as the runner seed.
@@ -136,7 +136,7 @@ yoshida4System :: Double -> MooreP (,) (Double, Double) (->) (Mono (Double, Doub
 yoshida4System eps = Channel commitLeg (\s -> ((), observeLeg s))
   where
     commitLeg (s, _) = yoshida4Step s eps
-    observeLeg s = (s, ())
+    observeLeg s = s
 
 -- | The Yoshida-4 integrator as a recurrent 'Moore'.
 yoshida4Process :: Double -> Moore (,) (Double, Double) (->) (Double, Double) (Double, Double)

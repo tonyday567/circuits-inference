@@ -29,12 +29,11 @@ module Circuit.Inference.SMC
 where
 
 import Circuit.Channel (Channel (..))
-import Circuit.Poly (Dir, Mono, MooreP, Poly (..))
+import Circuit.Poly (Dir, Mono, MooreP)
 import Circuit.Prob (Prob, embed, pureToProb, runPureProb)
 import Data.Functor.Identity (Identity)
 import Data.List (foldl')
 import Data.Maybe (fromMaybe, listToMaybe)
-import Data.Void (Void, absurd)
 import System.Random (StdGen, mkStdGen, randomR)
 
 -- ---------------------------------------------------------------------------
@@ -150,22 +149,20 @@ resample weighted n gen =
    in (picked, gen')
 
 -- ---------------------------------------------------------------------------
--- Polynomial shape oracle: SMC as Prod (Mono () State) (Konst Double)
+-- Polynomial shape oracle: SMC as Mono () (State, Double)
 -- ---------------------------------------------------------------------------
 
 -- | SMC polynomial: particle stream paired with a weight annotation.
 --
--- * @Mono () State@ — the particle is an output position; the input direction
---   is trivial (@()@) because the particle is sampled, not supplied.
--- * @Konst Double@ — the weight is an output position with /no/ direction,
---   so it cannot be fed back as an input.
---
--- Written directly in 'Poly' constructors because 'Mono' is a type synonym.
-type SMCPoly = 'Prod ('Prod ('Konst State) ('Exp ())) ('Konst Double)
+-- * @Mono () (State, Double)@ — the particle is an output position and the
+--   weight is an output position; the input direction is trivial (@()@)
+--   because the particle is sampled, not supplied, and there is no hidden
+--   feedback channel.
+type SMCPoly = Mono () (State, Double)
 
 -- | Canonical input direction for the SMC polynomial: advance one step.
 smcIn :: () -> Dir SMCPoly
-smcIn () = Left (Right ())
+smcIn = id
 
 -- | One-step SMC kernel for a fixed observation.
 --
@@ -179,19 +176,14 @@ smcIn () = Left (Right ())
 smcSystem :: Int -> MooreP (,) State (Prob Identity Double) SMCPoly
 smcSystem o = Channel commitLeg emitLeg
   where
-    commitLeg = pureToProb $ \k (x, (s, d)) ->
-      case d of
-        Left dMono -> case dMono of
-          Left v -> absurd v
-          Right () ->
-            foldl'
-              (+)
-              0
-              [ transProb s s' * k (x, s')
-              | s' <- allStates
-              ]
-        Right v -> absurd v
-    emitLeg = embed (\s' -> ((), ((s', ()), obsProb o s')))
+    commitLeg = pureToProb $ \k (x, (s, ())) ->
+      foldl'
+        (+)
+        0
+        [ transProb s s' * k (x, s')
+        | s' <- allStates
+        ]
+    emitLeg = embed (\s' -> ((), (s', obsProb o s')))
 
 -- | Total expected weight emitted by one SMC step starting from @s@ for
 -- observation @o@.  This is the marginal likelihood @P(o | s)@.
