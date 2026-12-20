@@ -3,7 +3,7 @@
 -- HMC with leapfrog integration and Metropolis-Hastings accept/reject.
 -- The oracle verifies empirical moments match N(0,1) within tolerance.
 --
--- This module also exposes the leapfrog integrator as a 'MooreP' and a
+-- This module also exposes the leapfrog integrator as a 'Moore' and a
 -- 'Moore' over the circuits polynomial interface, together with exact
 -- oracles for reversibility and volume preservation on the Gaussian target.
 module Circuit.Inference.HMC
@@ -40,7 +40,6 @@ module Circuit.Inference.HMC
 where
 
 import Circuit.Channel (Channel (..), Moore)
-import Circuit.Poly (Mono, MooreP)
 import System.Random (randomRIO)
 
 -- | N(0,1) log-density.
@@ -74,15 +73,15 @@ negateMomentum (x, p) = (x, -p)
 reverseLeapfrog :: Double -> Int -> (Double, Double) -> (Double, Double)
 reverseLeapfrog eps n = negateMomentum . leapfrog eps n . negateMomentum
 
--- | The leapfrog integrator as a cartesian 'MooreP' with phase-space state.
+-- | The leapfrog integrator as a cartesian 'Moore' with phase-space state.
 --
--- The state is the current @(position, momentum)@ pair.  The monomial direction
+-- The state is the current @(position, momentum)@ pair.  The direction
 -- is ignored because the Gaussian-target dynamics are autonomous; the output
 -- position is the current phase-space point (the state before the step).
 --
 -- The channel is supplied externally; the recurrent system carries only the
 -- transition and observation legs.
-leapfrogSystem :: Double -> MooreP (,) (Double, Double) (->) (Mono (Double, Double) (Double, Double))
+leapfrogSystem :: Double -> Moore (,) (Double, Double) (->) (Double, Double) (Double, Double)
 leapfrogSystem eps = Channel commitLeg (\s -> ((), observeLeg s))
   where
     commitLeg (s, _) = leapfrogStep s eps
@@ -128,11 +127,11 @@ yoshida4 eps n state = iterate (`yoshida4Step` eps) state !! n
 reverseYoshida4 :: Double -> Int -> (Double, Double) -> (Double, Double)
 reverseYoshida4 eps n = negateMomentum . yoshida4 eps n . negateMomentum
 
--- | The Yoshida-4 integrator as a cartesian 'MooreP'.
+-- | The Yoshida-4 integrator as a cartesian 'Moore'.
 --
 -- The output position is the current phase-space point (the state before the
 -- macro-step); the state transition performs one Yoshida-4 macro-step.
-yoshida4System :: Double -> MooreP (,) (Double, Double) (->) (Mono (Double, Double) (Double, Double))
+yoshida4System :: Double -> Moore (,) (Double, Double) (->) (Double, Double) (Double, Double)
 yoshida4System eps = Channel commitLeg (\s -> ((), observeLeg s))
   where
     commitLeg (s, _) = yoshida4Step s eps

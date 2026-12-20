@@ -28,9 +28,9 @@ module Circuit.Inference.SMC
   )
 where
 
-import Circuit.Channel (Channel (..))
-import Circuit.Poly (Dir, Mono, MooreP)
+import Circuit.Channel (Channel (..), Moore)
 import Circuit.Prob (Prob, embed, pureToProb, runPureProb)
+import Circuit.Uniform (Dir, Pos, Uniform)
 import Data.Functor.Identity (Identity)
 import Data.List (foldl')
 import Data.Maybe (fromMaybe, listToMaybe)
@@ -149,16 +149,16 @@ resample weighted n gen =
    in (picked, gen')
 
 -- ---------------------------------------------------------------------------
--- Polynomial shape oracle: SMC as Mono () (State, Double)
+-- Uniform interface oracle: SMC as Uniform () (State, Double)
 -- ---------------------------------------------------------------------------
 
--- | SMC polynomial: particle stream paired with a weight annotation.
+-- | SMC uniform interface: particle stream paired with a weight annotation.
 --
--- * @Mono () (State, Double)@ — the particle is an output position and the
+-- * @Uniform () (State, Double)@ — the particle is an output position and the
 --   weight is an output position; the input direction is trivial (@()@)
 --   because the particle is sampled, not supplied, and there is no hidden
 --   feedback channel.
-type SMCPoly = Mono () (State, Double)
+type SMCPoly = Uniform () (State, Double)
 
 -- | Canonical input direction for the SMC polynomial: advance one step.
 smcIn :: () -> Dir SMCPoly
@@ -173,7 +173,7 @@ smcIn = id
 --
 -- The caller supplies the current state at run time. The direction carries no
 -- state (only the advance command), so the recurrent Channel needs no init leg.
-smcSystem :: Int -> MooreP (,) State (Prob Identity Double) SMCPoly
+smcSystem :: Int -> Moore (,) State (Prob Identity Double) (Dir SMCPoly) (Pos SMCPoly)
 smcSystem o = Channel commitLeg emitLeg
   where
     commitLeg = pureToProb $ \k (x, (s, ())) ->
