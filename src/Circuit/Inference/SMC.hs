@@ -28,9 +28,9 @@ module Circuit.Inference.SMC
   )
 where
 
+import Circuit.Category (Dir, Pos, Uniform)
 import Circuit.Channel (Channel (..), Moore)
 import Circuit.Prob (Prob, embed, pureToProb, runPureProb)
-import Circuit.Uniform (Dir, Pos, Uniform)
 import Data.Functor.Identity (Identity)
 import Data.List (foldl')
 import Data.Maybe (fromMaybe, listToMaybe)
