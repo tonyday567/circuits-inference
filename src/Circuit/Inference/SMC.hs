@@ -183,7 +183,7 @@ smcSystem o = Channel commitLeg emitLeg
         [ transProb s s' * k (x, s')
         | s' <- allStates
         ]
-    emitLeg = embed (\s' -> ((), (s', obsProb o s')))
+    emitLeg = embed (\s' -> (s', (s', obsProb o s')))
 
 -- | Total expected weight emitted by one SMC step starting from @s@ for
 -- observation @o@.  This is the marginal likelihood @P(o | s)@.

@@ -82,7 +82,7 @@ reverseLeapfrog eps n = negateMomentum . leapfrog eps n . negateMomentum
 -- The channel is supplied externally; the recurrent system carries only the
 -- transition and observation legs.
 leapfrogSystem :: Double -> Moore (,) (Double, Double) (->) (Double, Double) (Double, Double)
-leapfrogSystem eps = Channel commitLeg (\s -> ((), observeLeg s))
+leapfrogSystem eps = Channel commitLeg (\s -> (s, observeLeg s))
   where
     commitLeg (s, _) = leapfrogStep s eps
     observeLeg s = s
@@ -90,7 +90,7 @@ leapfrogSystem eps = Channel commitLeg (\s -> ((), observeLeg s))
 -- | The leapfrog integrator as a recurrent 'Moore'. Supply the initial phase
 -- point, normally @(0,1)@, as the runner seed.
 leapfrogProcess :: Double -> Moore (,) (Double, Double) (->) (Double, Double) (Double, Double)
-leapfrogProcess eps = Channel commitLeg (\s -> ((), s))
+leapfrogProcess eps = Channel commitLeg (\s -> (s, s))
   where
     commitLeg (s, _) = leapfrogStep s eps
 
@@ -132,14 +132,14 @@ reverseYoshida4 eps n = negateMomentum . yoshida4 eps n . negateMomentum
 -- The output position is the current phase-space point (the state before the
 -- macro-step); the state transition performs one Yoshida-4 macro-step.
 yoshida4System :: Double -> Moore (,) (Double, Double) (->) (Double, Double) (Double, Double)
-yoshida4System eps = Channel commitLeg (\s -> ((), observeLeg s))
+yoshida4System eps = Channel commitLeg (\s -> (s, observeLeg s))
   where
     commitLeg (s, _) = yoshida4Step s eps
     observeLeg s = s
 
 -- | The Yoshida-4 integrator as a recurrent 'Moore'.
 yoshida4Process :: Double -> Moore (,) (Double, Double) (->) (Double, Double) (Double, Double)
-yoshida4Process eps = Channel commitLeg (\s -> ((), s))
+yoshida4Process eps = Channel commitLeg (\s -> (s, s))
   where
     commitLeg (s, _) = yoshida4Step s eps
 
