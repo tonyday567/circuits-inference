@@ -18,7 +18,7 @@
 -- 9. Yoshida-4 energy error on the harmonic oscillator scales like @eps^4@.
 module Main where
 
-import Circuit.Channel (Channel (..), scanM)
+import Circuit.Channel (Channel (..), scan)
 import Circuit.Inference.HMC
   ( hmcSamples,
     leapfrogJacobianDet,
@@ -187,7 +187,7 @@ checkLeapfrogProcess = do
       proc = leapfrogProcess eps
       Channel commitLeg _ = leapfrogSystem eps
       -- One input through the Process includes the initial and stepped states.
-      procResult = scanM seed proc [seed]
+      procResult = scan seed proc [seed]
       -- One step through the underlying system.
       stepped = commitLeg (seed, seed)
       expected = leapfrogStep seed eps
@@ -222,7 +222,7 @@ checkYoshida4Process = do
       seed = (0.0, 1.0)
       proc = yoshida4Process eps
       Channel commitLeg _ = yoshida4System eps
-      procResult = scanM seed proc [seed]
+      procResult = scan seed proc [seed]
       stepped = commitLeg (seed, seed)
       expected = yoshida4Step seed eps
       ok = procResult == [seed, expected] && stepped == expected
